@@ -1,3 +1,4 @@
+using ErrorOr;
 using Northwind.Domain.Categories;
 using Northwind.Domain.Products;
 using Northwind.Domain.Supplying;
@@ -53,13 +54,41 @@ public class ProductTests
     {
         var product = Product.Create("Chai", CategoryId.From(1), SupplierId.From(2), 18m, false);
 
-        product.UpdateProduct("Chang", CategoryId.From(3), null, true);
+        product.UpdateProduct("Chang", CategoryId.From(3), null, 19.5m, true);
 
         product.ProductName.Should().Be("Chang");
         product.CategoryId.Should().Be(CategoryId.From(3));
         product.SupplierId.Should().BeNull();
         product.Discontinued.Should().BeTrue();
-        product.UnitPrice.Should().Be(18m, "UpdateProduct does not change the price");
+        product.UnitPrice.Should().Be(19.5m);
+    }
+
+    [Fact]
+    public void Create_GivenNegativePrice_Throws()
+    {
+        var act = () => Product.Create("Chai", null, null, -0.01m, false);
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public void Create_GivenZeroPrice_SetsIt()
+    {
+        var product = Product.Create("Chai", null, null, 0m, false);
+
+        product.UnitPrice.Should().Be(0m);
+    }
+
+    [Fact]
+    public void UpdateProduct_GivenNegativePrice_ThrowsAndKeepsValues()
+    {
+        var product = Product.Create("Chai", null, null, 18m, false);
+
+        var act = () => product.UpdateProduct("Chang", null, null, -1m, true);
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+        product.ProductName.Should().Be("Chai");
+        product.UnitPrice.Should().Be(18m);
     }
 
     [Fact]
@@ -67,7 +96,7 @@ public class ProductTests
     {
         var product = Product.Create("Chai", null, null, 1m, false);
 
-        var act = () => product.UpdateProduct(" ", null, null, false);
+        var act = () => product.UpdateProduct(" ", null, null, 1m, false);
 
         act.Should().Throw<ArgumentException>();
         product.ProductName.Should().Be("Chai");
@@ -149,5 +178,10 @@ public class ProductTests
     {
         ProductErrors.NotFound.Code.Should().Be("Product.NotFound");
         ProductErrors.HasOrders.Code.Should().Be("Product.HasOrders");
+        // The reference errors are keyed by the property name, so the API returns them as a validation problem
+        ProductErrors.CategoryNotFound.Code.Should().Be("CategoryId");
+        ProductErrors.CategoryNotFound.Type.Should().Be(ErrorType.Validation);
+        ProductErrors.SupplierNotFound.Code.Should().Be("SupplierId");
+        ProductErrors.SupplierNotFound.Type.Should().Be(ErrorType.Validation);
     }
 }
