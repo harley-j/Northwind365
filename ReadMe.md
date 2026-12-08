@@ -96,14 +96,18 @@ docs/adr/          Architecture decision records
 
 ### Database migrations
 
-There are two DbContexts, `NorthwindDbContext` and `NorthwindIdentityDbContext`, so `--context` is required:
+There are two DbContexts, `NorthwindDbContext` and `NorthwindIdentityDbContext`, so `--context` is required. Outside Aspire the web project has no connection string and refuses to start, so set one first; these commands only build the model and never connect to it:
 
 ```bash
+export ConnectionStrings__Northwind="Server=localhost;Database=Northwind;Encrypt=False"
+
 dotnet ef migrations add <Name> --context NorthwindDbContext --project ./src/Infrastructure --startup-project ./src/WebUI --output-dir ./Persistence/Migrations
 dotnet ef migrations add <Name> --context NorthwindIdentityDbContext --project ./src/Infrastructure --startup-project ./src/WebUI --output-dir ./Identity/Migrations
 ```
 
 Migrations are applied by the Aspire migration service, not when the web app starts.
+
+The .NET 11 upgrade reset the migrations to a fresh `Initial` migration per context, so a database created before the upgrade cannot be migrated forward and has to be recreated; for the local Aspire database, run the "Drop Database" command on the `Northwind` resource in the Aspire dashboard (registered by `WithDropDatabaseCommand` in `tools/AppHost`), then restart the `migrations` resource (or run `aspire run` again) so the migration service creates and migrates it again.
 
 ### Regenerating the TypeScript client
 
